@@ -27,7 +27,10 @@ flowchart LR
 [x, y, z, v_x, v_y, v_z]
 ```
  with post-update duplicate merging, paired with a neural refiner that predicts per-slot existence probability $p_{\mathrm{exist}}$ (for in-scope cardinality $\hat{N}_t$) and residual $(\Delta \mathbf{p}_k, \Delta \mathbf{v}_k)$ corrections for curved Bezier acceleration lag.
-4. **MoveNet $\pi_\theta(s_t)$ (`src/td3pg_agent.py`)**: Uses a permutation-invariant DeepSets `SetObjectEncoder` over active track slots to output the next 3D UAV velocity $\mathbf{v}_{t+1}^{\mathrm{UAV}}$ ($\|\mathbf{v}_{t+1}^{\mathrm{UAV}}\| \le v_{\max}$).
+4. **MoveNet $\pi_\theta(s_t)$ (`src/td3pg_agent.py`)**: Uses a permutation-invariant DeepSets `SetObjectEncoder` over active track slots to output the next 3D UAV velocity 
+```math
+\mathbf{v}_{t+1}^{\mathrm{UAV}}$ ($\|\mathbf{v}_{t+1}^{\mathrm{UAV}}\| \le v_{\max}$).
+```
 5. **BeamNet $\pi_\phi(s_t, \mathbf{p}_{t+1}^{\mathrm{UAV}}, \mathbf{v}_{t+1}^{\mathrm{UAV}})$ (`src/td3pg_agent.py`)**: Evaluates target positions differentiably shifted to $\mathbf{p}_{t+1}^{\mathrm{UAV}}$ and outputs per-lobe power weights, total transmit power $P_{\mathrm{tot}}$, UPA taper $\kappa$, chirp bandwidth $B_{\mathrm{FM}}$, and CF tone duration $T_{\mathrm{CF}}$.
 6. **Twin Critics & Chained Gradient Flow**: Minimizes Huber TD loss on $Q_{\psi_1}, Q_{\psi_2}$ with Polyak target averaging ($\tau = 0.005$), target policy smoothing, and delayed actor updates every 2 critic steps. Backpropagating $-Q_{\psi_1}$ sends gradients into MoveNet both directly and through BeamNet via the autograd chain rule.
 
