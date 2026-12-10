@@ -1,25 +1,164 @@
-# Biomimetic Active Echolocation Beamforming via Generative Belief-Space Deep RL
+# Sequential UAV Trajectory & Beamforming Control (TD3PG)
 
-## 1. Libraries to Install
-```bash
-pip install numpy>=1.24.0 scipy>=1.10.0 matplotlib>=3.7.0 pillow>=10.0.0
+PyTorch implementation of **Online Off-Policy Sequential Chained Actor-Critic (TD3PG)** for joint 3D UAV trajectory planning and 60 GHz multi-lobe radar beamforming under a Partially Observable Markov Decision Process (POMDP).
+
+Instead of predicting UAV motion and transmit beamforming in parallel, this framework decouples control into a **causal sequence** ($\mathbf{v}_{t+1}^{\mathrm{UAV}} \to \mathbf{w}_t$) so the beamformer conditions on the *next* UAV pose $\mathbf{p}_{t+1}^{\mathrm{UAV}} = \mathbf{p}_t^{\mathrm{UAV}} + \mathbf{v}_{t+1}^{\mathrm{UAV}} \Delta t$, aligning radar sensing with platform motion.
+
+---
+
+## Core Architecture & Causal Pipeline
+
+```mermaid
+flowchart LR
+    A["1. Signal to Peaks (Delay-Doppler)"] --> B["2. Geometry + 6-DoF KF + Refiner"]
+    B --> C["3. MoveNet pi_theta (SetObjectEncoder)"]
+    C -->|"v_uav_{t+1}, p_uav_{t+1}"| D["4. BeamNet pi_phi (Shifted Frame)"]
+    C --> E["Twin Critics Q_psi1, Q_psi2"]
+    D -->|"w_t"| E
 ```
 
-## 2. Modular File Structure (8 Modules)
-- `config.py`: Physical phased-array (`SystemConfig`), RL/belief (`RLConfig`), and 3D single/multi-target UPA/CF-FM (`Kinematic3DConfig`) hyperparameters.
-- `neural_nets.py`: Differentiable 2-hidden-layer Neural Network engine (`MLPWithAdam` with SiLU/ReLU activations, exact backpropagation, Polyak target updates, and Adam optimizer), `VariationalBeliefEncoderMLP` (Phase 1), and `RangeDopplerBeliefNet3D` (Phase 2/3).
-- `environment.py`: `PhasedArrayManifold` (Eq. 2 Gaussian-tapered ULA) and `BiomimeticEcholocationEnv` (Eq. 3-4 echo simulator + Eq. 8-9 rewards).
-- `belief_models.py`: `VariationalGMMBeliefNet` (Eq. 7 explicit M-mode GMM posterior + `VariationalBeliefEncoderMLP`) and `RecurrentHistoryLSTM` (4-gate LSTM + 2-layer MLP readout).
-- `rl_agents.py`: `SoftActorCriticAgent` (off-policy Deep SAC with 2-layer MLP Actor + Twin Q-Critic MLPs) and `ProximalPolicyOptAgent` (on-policy Deep PPO with Actor & Value MLPs).
-- `baselines.py`: `UniformCodebookSweepBaseline`, `HierarchicalBisectionBaseline`, and `GreedyOneStepCRBBaseline`.
-- `run_experiments.py`: Phase 1 execution script that trains all 4 RL variants, evaluates all 7 methods across SNR [-10, +20] dB, and exports Figures 1-4.
-- `kinematic_3d_tracker.py`: Phase 2 & 3 3D moving-target & multi-object ($N=3$) position & velocity estimation (`PlanarArray3DManifold`, `MovingTarget3DEcholocationEnv`, `MultiTarget3DEcholocationEnv`, `MultiTarget3DDeepSACAgent`, `train_and_evaluate_multi_target_3d_nn()`, Figures 5-6, and post-training 3D animated GIFs).
+1. **Delay–Doppler Matched Filtering (`src/radar_env.py`)**: Simulates a 60 GHz $4 \times 4$ Uniform Planar Array (UPA) over a $48 \times 41$ range–Doppler grid ($R_{\mathrm{sense}} = 24\,\mathrm{m}$) with 2D peak detection and duplicate sidelobe suppression.
+2. **3D Geometry, 6-DoF Kalman Filter & `TrackerRefinerNet` (`src/radar_env.py`, `src/models.py`)**: Maintains up to $N_{\max} = 10$ persistent track slots $[x, y, z, v_x, v_y, v_z]$ with post-update duplicate merging, paired with a neural refiner that predicts per-slot existence probability $p_{\mathrm{exist}}$ (for in-scope cardinality $\hat{N}_t$) and residual $(\Delta \mathbf{p}_k, \Delta \mathbf{v}_k)$ corrections for curved Bezier acceleration lag.
+3. **MoveNet $\pi_\theta(s_t)$ (`src/td3pg_agent.py`)**: Uses a permutation-invariant DeepSets `SetObjectEncoder` over active track slots to output the next 3D UAV velocity $\mathbf{v}_{t+1}^{\mathrm{UAV}}$ ($\|\mathbf{v}_{t+1}^{\mathrm{UAV}}\| \le v_{\max}$).
+4. **BeamNet $\pi_\phi(s_t, \mathbf{p}_{t+1}^{\mathrm{UAV}}, \mathbf{v}_{t+1}^{\mathrm{UAV}})$ (`src/td3pg_agent.py`)**: Evaluates target positions differentiably shifted to $\mathbf{p}_{t+1}^{\mathrm{UAV}}$ and outputs per-lobe power weights, total transmit power $P_{\mathrm{tot}}$, UPA taper $\kappa$, chirp bandwidth $B_{\mathrm{FM}}$, and CF tone duration $T_{\mathrm{CF}}$.
+5. **Twin Critics & Chained Gradient Flow**: Minimizes Huber TD loss on $Q_{\psi_1}, Q_{\psi_2}$ with Polyak target averaging ($\tau = 0.005$), target policy smoothing, and delayed actor updates every 2 critic steps. Backpropagating $-Q_{\psi_1}$ sends gradients into MoveNet both directly and through BeamNet via the autograd chain rule.
 
-## 3. Running the Simulations
-```bash
-# Run Phase 1 (2D Stationary Target Suite & Ablations)
-python3 run_experiments.py
+---
 
-# Run Phase 2 & 3 (3D Single & Multi-Object N=3 Neural RL Suite + Post-Training 3D GIFs)
-python3 kinematic_3d_tracker.py
+## POMDP Formulation & Reward Design
+
+- **Observation Space $\mathcal{O}$**: Variable-size delay–Doppler echo peaks $\{(\tau_i^t, f_{D,i}^t, a_i^t)\}_{i=1}^{\hat{N}_t}$ for targets within $R_{\mathrm{sense}} = 24\,\mathrm{m}$.
+- **Belief State Space $\mathcal{S}$**: 120-dimensional normalized state vector combining UAV pose/velocity, time/SNR/count globals, and 10 persistent Kalman track slots (11 features per slot).
+- **Two-Term Tracking–Energy Objective**:
+  $$r_t = -\sum_{i=1}^{N}\left(\|\hat{\mathbf{p}}_i^{t+1} - \mathbf{p}_i^{t+1}\|^2 + \alpha \|\hat{\mathbf{v}}_i^{t+1} - \mathbf{v}_i^{t+1}\|^2\right) - \lambda\left(\|\mathbf{w}_t\|^2 + \beta \|\mathbf{v}_{t+1}^{\mathrm{UAV}}\|^2\right)$$
+  In `UAVRadarBezierEnv`, this is implemented with a discovery/coverage bonus, smooth $\log(1 + \mathrm{SE})$ localization & velocity accuracy, Kalman covariance reduction, normalized cardinality/ghost penalties, and transmit + propulsion energy cost.
+
+---
+
+## Repository Structure
+
+```text
+sequential-uav-beamforming-rl/
+├── README.md                  # Project documentation, instructions, GIFs, and results report
+├── requirements.txt           # Python dependencies
+├── train.py                   # Train TD3PG from scratch (saves weights + plots + GIFs + JSON)
+├── finetune.py                # Resume and fine-tune from a saved .pt checkpoint
+├── evaluate.py                # Evaluate a .pt checkpoint across SNRs and render 3 scenario GIFs
+├── src/
+│   ├── __init__.py
+│   ├── config.py              # RadarConfig and TD3PGConfig dataclasses
+│   ├── models.py              # MLPNetwork, SetObjectEncoder, TrackerRefinerNet
+│   ├── radar_env.py           # PlanarArray3D, KalmanTrack, UAVRadarBezierEnv
+│   ├── td3pg_agent.py         # ReplayBuffer, HardEpisodeBuffer, TD3PGAgent
+│   └── visualize.py           # Loss curves, SNR sweep plots, and 3D + top-down GIF renderer
+├── weights/                   # Place uploaded .pt checkpoints here
+│   └── .gitkeep
+└── assets/                    # Generated PNG plots, scenario GIFs, and results JSON
+    └── .gitkeep
 ```
+
+---
+
+## Installation
+
+```bash
+git clone <your-repo-url>
+cd sequential-uav-beamforming-rl
+pip install -r requirements.txt
+```
+
+PyTorch automatically uses CUDA if a GPU is available, and falls back to CPU otherwise.
+
+---
+
+## How to Run
+
+### 1. Upload / Place Your `.pt` Weights
+
+Place your pretrained checkpoint file(s) inside `weights/`, for example:
+- `weights/td3pg_torch_weights.pt`
+- `weights/td3pg_torch_weights_finetuned.pt`
+
+### 2. Evaluate Pretrained Weights & Generate GIFs (`evaluate.py`)
+
+Runs deterministic evaluation across $\mathrm{SNR} \in [-5, 0, 5, 10, 15, 20]\,\mathrm{dB}$ (30 trials per SNR vs. a stationary wide-beam baseline), saves `assets/td3pg_torch_snr_evaluation.png` and `assets/td3pg_torch_results.json`, and renders all three scenario GIFs in `assets/`:
+
+```bash
+python evaluate.py --weights weights/td3pg_torch_weights.pt --trials 30 --out-dir assets
+```
+
+### 3. Resume & Fine-Tune (`finetune.py`)
+
+Loads an existing `.pt` checkpoint (including `tau_exist` threshold calibration), continues online training with lower learning rates and exploration noise, and saves `weights/td3pg_torch_weights_finetuned.pt`:
+
+```bash
+python finetune.py --weights weights/td3pg_torch_weights.pt --episodes 600 --hard-mix 0.10
+```
+
+### 4. Train from Scratch (`train.py`)
+
+Trains MoveNet, BeamNet, SetObjectEncoder, TrackerRefinerNet, and Twin Critics from scratch (default 5,000 episodes, 30 warmup episodes), then runs the full SNR sweep and GIF rendering:
+
+```bash
+python train.py --episodes 5000 --out-dir assets --weights-dir weights
+```
+
+For a quick smoke test on CPU/GPU:
+
+```bash
+python train.py --episodes 100 --out-dir assets --weights-dir weights
+```
+
+---
+
+## Scenario Animations (GIFs)
+
+Running `evaluate.py`, `finetune.py`, or `train.py` generates three multi-panel 3D + top-down beam-conditioning animations at $\mathrm{SNR} = 15\,\mathrm{dB}$:
+
+| Asymmetric Cluster Tracking (`N = 8`) | Cross-Direction Ingress & Egress (`N = 8`) | 10-Object Dense Mixed-Bezier Swarm (`N = 10`) |
+| :---: | :---: | :---: |
+| ![Asymmetric Cluster](assets/td3pg_torch_gif_asymmetric_cluster.gif) | ![Ingress Egress](assets/td3pg_torch_gif_ingress_egress.gif) | ![Dense Swarm](assets/td3pg_torch_gif_dense_10obj.gif) |
+
+Each animation shows:
+- **Left (3D View)**: UAV trajectory, spherical sensing horizon ($R_{\mathrm{sense}} = 24\,\mathrm{m}$), mixed-order Bezier ground-truth object paths (orders 0–3), and Kalman-filtered estimates.
+- **Right (Top-Down Scope)**: Sensing boundary and adaptive multi-lobe beam cones steered toward tracked targets.
+
+---
+
+## Technical Report & Results
+
+### System & Hyperparameter Summary
+
+| Category | Parameter | Value |
+| :--- | :--- | :--- |
+| **Radar Physics** | Carrier Frequency $f_c$ | $60\,\mathrm{GHz}$ ($4 \times 4$ UPA) |
+| | Sensing Radius $R_{\mathrm{sense}}$ / Min Range | $24.0\,\mathrm{m}$ / $2.0\,\mathrm{m}$ |
+| | Delay–Doppler Grid | $48$ range bins $\times$ $41$ Doppler bins ($v_{\mathrm{rad}} \le 24\,\mathrm{m/s}$) |
+| | Bandwidth $B_{\mathrm{FM}}$ / CF Duration $T_{\mathrm{CF}}$ | $[20, 150]\,\mathrm{MHz}$ / $[0.3, 4.0]\,\mathrm{ms}$ |
+| | Transmit Power $P_{\mathrm{tot}}$ / Taper $\kappa$ | $[0.30, 2.00]$ / $[0.18, 0.92]$ |
+| **Scene & POMDP** | Objects per Episode $N_{\mathrm{ep}}$ | $4$–$10$ (mixed Bezier orders $0, 1, 2, 3$) |
+| | Horizon $T$ / Pulse Interval $\Delta t$ | $24$ steps / $0.15\,\mathrm{s}$ |
+| | Max UAV Speed $v_{\max}$ / Training SNR | $10.0\,\mathrm{m/s}$ / $[-5, +20]\,\mathrm{dB}$ |
+| **TD3PG Training** | Network Hidden Layers | $2 \times 160$ (LayerNorm + SiLU + Orthogonal Init) |
+| | Discount $\gamma$ / Polyak $\tau$ / Policy Delay | $0.96$ / $0.005$ / $2$ critic steps |
+| | Batch Size / Replay Capacity | $128$ / $50{,}000$ (+ $15{,}000$ hard-episode buffer) |
+| | Learning Rates (MoveNet, BeamNet, Critic) | $3\times 10^{-4}$, $3\times 10^{-4}$, $5\times 10^{-4}$ (from scratch) |
+
+### Training Convergence & SNR Evaluation
+
+| Training Loss & RMSE Convergence | Post-Training SNR Evaluation vs. Baseline |
+| :---: | :---: |
+| ![Training Loss Curves](assets/td3pg_torch_training_loss_curves.png) | ![SNR Evaluation](assets/td3pg_torch_snr_evaluation.png) |
+
+### Quantitative Results Table
+
+After running `python evaluate.py --weights weights/td3pg_torch_weights.pt`, copy the values from `assets/td3pg_torch_results.json` into the table below:
+
+| Reference SNR (dB) | TD3PG All-Pos RMSE (m) | Stationary All-Pos RMSE (m) | TD3PG In-Scope Pos RMSE (m) | TD3PG Vel RMSE (m/s) | TD3PG Count MAE | Stationary Count MAE | TD3PG Return | Stationary Return |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `-5 dB` | — | — | — | — | — | — | — | — |
+| `0 dB` | — | — | — | — | — | — | — | — |
+| `5 dB` | — | — | — | — | — | — | — | — |
+| `10 dB` | — | — | — | — | — | — | — | — |
+| `15 dB` | — | — | — | — | — | — | — | — |
+| `20 dB` | — | — | — | — | — | — | — | — |
