@@ -3,9 +3,9 @@
 PyTorch implementation of **Online Off-Policy Sequential Chained Actor-Critic (TD3PG)** for joint 3D UAV trajectory planning and 60 GHz multi-lobe radar beamforming under a Partially Observable Markov Decision Process (POMDP).
 
 Instead of predicting UAV motion and transmit beamforming in parallel, this framework decouples control into a **causal sequence** ($\mathbf{v}_{t+1}^{\mathrm{UAV}} \to \mathbf{w}_t$) so the beamformer conditions on the *next* UAV pose 
-$$
+```math
 \mathbf{p}_{t+1}^{\mathrm{UAV}} = \mathbf{p}_t^{\mathrm{UAV}} + \mathbf{v}_{t+1}^{\mathrm{UAV}} \Delta t
-$$
+```
 , aligning radar sensing with platform motion.
 
 ---
