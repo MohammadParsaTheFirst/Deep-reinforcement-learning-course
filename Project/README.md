@@ -32,7 +32,11 @@ flowchart LR
 ```math
 \mathbf{v}_{t+1}^{\mathrm{UAV}} (\|\mathbf{v}_{t+1}^{\mathrm{UAV}}\| \le v_{\max}).
 ```
-5. **BeamNet $\pi_\phi(s_t, \mathbf{p}_{t+1}^{\mathrm{UAV}}, \mathbf{v}_{t+1}^{\mathrm{UAV}})$ (`src/td3pg_agent.py`)**: Evaluates target positions differentiably shifted to $\mathbf{p}_{t+1}^{\mathrm{UAV}}$ and outputs per-lobe power weights, total transmit power $P_{\mathrm{tot}}$, UPA taper $\kappa$, chirp bandwidth $B_{\mathrm{FM}}$, and CF tone duration $T_{\mathrm{CF}}$.
+5. **BeamNet** (`src/td3pg_agent.py`): Evaluates target positions differentiably shifted to $\mathbf{p}_{t+1}^{\mathrm{UAV}}$ using the policy below and outputs per-lobe power weights, total transmit power $P_{\mathrm{tot}}$, UPA taper $\kappa$, chirp bandwidth $B_{\mathrm{FM}}$, and CF tone duration $T_{\mathrm{CF}}$.
+
+```math
+\pi_\phi(s_t, \mathbf{p}_{t+1}^{\mathrm{UAV}}, \mathbf{v}_{t+1}^{\mathrm{UAV}})
+```
 6. **Twin Critics & Chained Gradient Flow**: Minimizes Huber TD loss on $Q_{\psi_1}, Q_{\psi_2}$ with Polyak target averaging ($\tau = 0.005$), target policy smoothing, and delayed actor updates every 2 critic steps. Backpropagating $-Q_{\psi_1}$ sends gradients into MoveNet both directly and through BeamNet via the autograd chain rule.
 
 ---
