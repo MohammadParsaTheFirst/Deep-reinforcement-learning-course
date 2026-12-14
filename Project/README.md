@@ -81,13 +81,6 @@ r_t = \alpha\,\frac{N_{\mathrm{matched,in}}}{N_{\mathrm{ep}}} - \left[\beta\,\fr
 
 
 ---
-
-## Repository Structure
-
----
-
-## Repository Structure
-
 ## Repository Structure
 
 ```text
