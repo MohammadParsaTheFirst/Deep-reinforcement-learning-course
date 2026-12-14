@@ -108,8 +108,8 @@ sequential-uav-beamforming-rl/
 ## Installation
 
 ```bash
-git clone <your-repo-url>
-cd sequential-uav-beamforming-rl
+git clone https://github.com/MohammadParsaTheFirst/Deep-reinforcement-learning-course/tree/main
+cd ./Project
 pip install -r requirements.txt
 ```
 
