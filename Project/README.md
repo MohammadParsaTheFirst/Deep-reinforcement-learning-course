@@ -35,6 +35,27 @@ flowchart LR
 6. **Twin Critics & Chained Gradient Flow**: Minimizes Huber TD loss on $Q_{\psi_1}, Q_{\psi_2}$ with Polyak target averaging ($\tau = 0.005$), target policy smoothing, and delayed actor updates every 2 critic steps. Backpropagating $-Q_{\psi_1}$ sends gradients into MoveNet both directly and through BeamNet via the autograd chain rule.
 
 ---
+<table>
+  <tr>
+    <td align="center"><img src="https://github.com/MohammadParsaTheFirst/My-HWs/tree/main/Others/gif1.gif" alt="GIF 1" width="300" /></td>
+    <td align="center"><img src="https://github.com/MohammadParsaTheFirst/My-HWs/tree/main/Others/gif2.gif" alt="GIF 2" width="300" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>GIF 1</b></td>
+    <td align="center"><b>GIF 2</b></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="https://github.com/MohammadParsaTheFirst/My-HWs/tree/main/Others/gif3.gif" alt="GIF 3" width="300" /></td>
+    <td align="center"><img src="https://github.com/MohammadParsaTheFirst/My-HWs/tree/main/Others/gif4.gif" alt="GIF 4" width="300" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>GIF 3</b></td>
+    <td align="center"><b>GIF 4</b></td>
+  </tr>
+</table>
+
+
+---
 
 ## POMDP Formulation & Reward Design
 
