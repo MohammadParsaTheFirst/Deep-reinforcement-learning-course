@@ -61,7 +61,6 @@ flowchart LR
 
 
 ---
-
 ## POMDP Formulation & Reward Design
 
 - **Observation Space** ($\mathcal{O}$): Variable-size delay–Doppler echo peaks $\{(\tau_i^t, f_{D,i}^t, a_i^t)\}_{i=1}^{\hat{N}_t}$ for targets within $R_{\mathrm{sense}} = 24\,\mathrm{m}$.
@@ -70,7 +69,11 @@ flowchart LR
 
 ```math
 r_t = w_{\mathrm{disc}}\,\mathcal{R}_{\mathrm{disc}}(t) + w_{\mathrm{acc}}\,\mathcal{R}_{\mathrm{acc}}(t) + w_{\mathrm{cov}}\,\mathcal{R}_{\mathrm{cov}}(t) - w_{\mathrm{card}}\,\mathcal{P}_{\mathrm{card}}(t) - \lambda\left(\|\mathbf{w}_t\|^2 + \beta \|\mathbf{v}_{t+1}^{\mathrm{UAV}}\|^2\right)
+```
+
 ---
+
+## Repository Structure
 
 ## Repository Structure
 
