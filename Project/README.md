@@ -37,16 +37,16 @@ flowchart LR
 ---
 <table>
   <tr>
-    <td align="center"><img src="https://github.com/MohammadParsaTheFirst/My-HWs/tree/main/Others/gif1.gif" alt="GIF 1" width="300" /></td>
-    <td align="center"><img src="https://github.com/MohammadParsaTheFirst/My-HWs/tree/main/Others/gif2.gif" alt="GIF 2" width="300" /></td>
+    <td align="center"><img src="https://raw.githubusercontent.com/MohammadParsaTheFirst/My-HWs/main/Others/gif1.gif" alt="GIF 1" width="300" /></td>
+    <td align="center"><img src="https://raw.githubusercontent.com/MohammadParsaTheFirst/My-HWs/main/Others/gif2.gif" alt="GIF 2" width="300" /></td>
   </tr>
   <tr>
     <td align="center"><b>GIF 1</b></td>
     <td align="center"><b>GIF 2</b></td>
   </tr>
   <tr>
-    <td align="center"><img src="https://github.com/MohammadParsaTheFirst/My-HWs/tree/main/Others/gif3.gif" alt="GIF 3" width="300" /></td>
-    <td align="center"><img src="https://github.com/MohammadParsaTheFirst/My-HWs/tree/main/Others/gif4.gif" alt="GIF 4" width="300" /></td>
+    <td align="center"><img src="https://raw.githubusercontent.com/MohammadParsaTheFirst/My-HWs/main/Others/gif3.gif" alt="GIF 3" width="300" /></td>
+    <td align="center"><img src="https://raw.githubusercontent.com/MohammadParsaTheFirst/My-HWs/main/Others/gif4.gif" alt="GIF 4" width="300" /></td>
   </tr>
   <tr>
     <td align="center"><b>GIF 3</b></td>
