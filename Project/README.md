@@ -64,14 +64,12 @@ flowchart LR
 
 ## POMDP Formulation & Reward Design
 
-- **Observation Space $\mathcal{O}$**: Variable-size delay–Doppler echo peaks $\{(\tau_i^t, f_{D,i}^t, a_i^t)\}_{i=1}^{\hat{N}_t}$ for targets within $R_{\mathrm{sense}} = 24\,\mathrm{m}$.
-- **Belief State Space $\mathcal{S}$**: 120-dimensional normalized state vector combining UAV pose/velocity, time/SNR/count globals, and 10 persistent Kalman track slots (11 features per slot).
-- **Two-Term Tracking–Energy Objective**:
-```math
-r_t = -\sum_{i=1}^{N}\left(\|\hat{\mathbf{p}}_i^{t+1} - \mathbf{p}_i^{t+1}\|^2 + \alpha \|\hat{\mathbf{v}}_i^{t+1} - \mathbf{v}_i^{t+1}\|^2\right) - \lambda\left(\|\mathbf{w}_t\|^2 + \beta \|\mathbf{v}_{t+1}^{\mathrm{UAV}}\|^2\right)
-```
-  In `UAVRadarBezierEnv`, this is implemented with a discovery/coverage bonus, smooth $\log(1 + \mathrm{SE})$ localization & velocity accuracy, Kalman covariance reduction, normalized cardinality/ghost penalties, and transmit + propulsion energy cost.
+- **Observation Space** ($\mathcal{O}$): Variable-size delay–Doppler echo peaks $\{(\tau_i^t, f_{D,i}^t, a_i^t)\}_{i=1}^{\hat{N}_t}$ for targets within $R_{\mathrm{sense}} = 24\,\mathrm{m}$.
+- **Belief State Space** ($\mathcal{S}$): 120-dimensional normalized state vector combining UAV pose/velocity, time/SNR/count globals, and 10 persistent Kalman track slots (11 features per slot).
+- **Training Reward Function** (`UAVRadarBezierEnv`): Combines normalized multi-target tracking terms with transmit and propulsion energy regularization:
 
+```math
+r_t = w_{\mathrm{disc}}\,\mathcal{R}_{\mathrm{disc}}(t) + w_{\mathrm{acc}}\,\mathcal{R}_{\mathrm{acc}}(t) + w_{\mathrm{cov}}\,\mathcal{R}_{\mathrm{cov}}(t) - w_{\mathrm{card}}\,\mathcal{P}_{\mathrm{card}}(t) - \lambda\left(\|\mathbf{w}_t\|^2 + \beta \|\mathbf{v}_{t+1}^{\mathrm{UAV}}\|^2\right)
 ---
 
 ## Repository Structure
