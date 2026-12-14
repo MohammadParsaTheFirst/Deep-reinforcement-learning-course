@@ -61,15 +61,28 @@ flowchart LR
 
 
 ---
+
 ## POMDP Formulation & Reward Design
 
-- **Observation Space** ($\mathcal{O}$): Variable-size delay–Doppler echo peaks $\{(\tau_i^t, f_{D,i}^t, a_i^t)\}_{i=1}^{\hat{N}_t}$ for targets within $R_{\mathrm{sense}} = 24\,\mathrm{m}$.
-- **Belief State Space** ($\mathcal{S}$): 120-dimensional normalized state vector combining UAV pose/velocity, time/SNR/count globals, and 10 persistent Kalman track slots (11 features per slot).
-- **Training Reward Function** (`UAVRadarBezierEnv`): Combines normalized multi-target tracking terms with transmit and propulsion energy regularization:
+- **Observation Space** ($\mathcal{O}$): Variable-size delay–Doppler echo peaks from 2D matched filtering ($5 \times 5$ NMS + $5.0\times$ median CFAR) for targets within the spherical sensing horizon $R_{\mathrm{sense}} = 24.0\,\mathrm{m}$ ($N_{\mathrm{ep}} \in [4, 10]$ mixed-order Bézier objects across $T = 24$ slots with $\Delta t = 0.15\,\mathrm{s}$).
+- **Belief State Space** ($\mathcal{S}$): 120-dimensional normalized state vector combining UAV pose/velocity, time fraction $t/T$, normalized SNR, active track count, raw detection count, and $N_{\max} = 10$ persistent 6-DoF Kalman filter track slots (each carrying 11 features), refined by `TrackerRefinerNet` ($\hat{p}_{\mathrm{exist},k}, \Delta\hat{\mathbf{p}}_k, \Delta\hat{\mathbf{v}}_k$).
+- **Four-Term Normalized Reward Function** (Hungarian assignment with $12.0\,\mathrm{m}$ threshold, where $\gamma$ is the discount factor):
 
 ```math
-r_t = w_{\mathrm{disc}}\,\mathcal{R}_{\mathrm{disc}}(t) + w_{\mathrm{acc}}\,\mathcal{R}_{\mathrm{acc}}(t) + w_{\mathrm{cov}}\,\mathcal{R}_{\mathrm{cov}}(t) - w_{\mathrm{card}}\,\mathcal{P}_{\mathrm{card}}(t) - \lambda\left(\|\mathbf{w}_t\|^2 + \beta \|\mathbf{v}_{t+1}^{\mathrm{UAV}}\|^2\right)
+r_t = \alpha\,\frac{N_{\mathrm{matched,in}}}{N_{\mathrm{ep}}} - \left[\beta\,\frac{\sum_{i \in \mathcal{M}}\left(\ln(1 + e_{p,i}^2) + \alpha_v \ln(1 + e_{v,i}^2)\right)}{N_{\mathrm{ep}}} + \delta\,\frac{N_{\mathrm{ep}} - |\mathcal{M}|}{N_{\mathrm{ep}}}\right] - \epsilon\,\overline{\ln(1 + \mathrm{tr}(P_k))} - \left[\zeta\,\frac{|\hat{N}_t - N_{\mathrm{in}}|}{N_{\mathrm{ep}}} + \eta\,\frac{N_{\mathrm{ghost}}}{N_{\mathrm{ep}}} + \lambda\left(P_{\mathrm{tot}} + \beta_f \|\mathbf{v}_{t+1}^{\mathrm{UAV}}\|^2\right)\right]
 ```
+
+  where the reward coefficients and weighting parameters are:
+  - $\alpha, \beta, \delta$: coverage weight, smooth log-accuracy weight, and missed-target penalty weight over matched set $\mathcal{M}$.
+  - $\alpha_v$: velocity log-error weight relative to position log-error.
+  - $\epsilon$: Kalman filter posterior covariance/uncertainty penalty weight.
+  - $\zeta, \eta, \lambda, \beta_f$: cardinality mismatch weight, ghost-track penalty weight, energy regularization weight, and propulsion velocity cost factor (keeping $\gamma$ reserved for the POMDP discount factor).
+
+
+
+---
+
+## Repository Structure
 
 ---
 
