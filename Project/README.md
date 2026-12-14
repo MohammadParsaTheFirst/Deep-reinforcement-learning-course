@@ -163,8 +163,6 @@ Each animation shows:
 
 ### Quantitative Results Table
 
-After running `python evaluate.py --weights weights/td3pg_torch_weights.pt`, copy the values from `assets/td3pg_torch_results.json` into the table below:
-
 | Reference SNR (dB) | TD3PG All-Pos RMSE (m) | Stationary All-Pos RMSE (m) | TD3PG In-Scope Pos RMSE (m) | TD3PG Vel RMSE (m/s) | TD3PG Count MAE | Stationary Count MAE | TD3PG Return | Stationary Return |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `-5 dB` | — | — | — | — | — | — | — | — |
