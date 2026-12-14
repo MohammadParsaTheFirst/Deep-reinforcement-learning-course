@@ -27,6 +27,7 @@ flowchart LR
 [x, y, z, v_x, v_y, v_z]
 ```
  with post-update duplicate merging, paired with a neural refiner that predicts per-slot existence probability $p_{\mathrm{exist}}$ (for in-scope cardinality $\hat{N}_t$) and residual $(\Delta \mathbf{p}_k, \Delta \mathbf{v}_k)$ corrections for curved Bezier acceleration lag.
+ 
 4. **MoveNet $\pi_\theta(s_t)$ (`src/td3pg_agent.py`)**: Uses a permutation-invariant DeepSets `SetObjectEncoder` over active track slots to output the next 3D UAV velocity 
 ```math
 \mathbf{v}_{t+1}^{\mathrm{UAV}} (\|\mathbf{v}_{t+1}^{\mathrm{UAV}}\| \le v_{\max}).
@@ -62,7 +63,9 @@ flowchart LR
 - **Observation Space $\mathcal{O}$**: Variable-size delay–Doppler echo peaks $\{(\tau_i^t, f_{D,i}^t, a_i^t)\}_{i=1}^{\hat{N}_t}$ for targets within $R_{\mathrm{sense}} = 24\,\mathrm{m}$.
 - **Belief State Space $\mathcal{S}$**: 120-dimensional normalized state vector combining UAV pose/velocity, time/SNR/count globals, and 10 persistent Kalman track slots (11 features per slot).
 - **Two-Term Tracking–Energy Objective**:
-  $$r_t = -\sum_{i=1}^{N}\left(\|\hat{\mathbf{p}}_i^{t+1} - \mathbf{p}_i^{t+1}\|^2 + \alpha \|\hat{\mathbf{v}}_i^{t+1} - \mathbf{v}_i^{t+1}\|^2\right) - \lambda\left(\|\mathbf{w}_t\|^2 + \beta \|\mathbf{v}_{t+1}^{\mathrm{UAV}}\|^2\right)$$
+```math
+r_t = -\sum_{i=1}^{N}\left(\|\hat{\mathbf{p}}_i^{t+1} - \mathbf{p}_i^{t+1}\|^2 + \alpha \|\hat{\mathbf{v}}_i^{t+1} - \mathbf{v}_i^{t+1}\|^2\right) - \lambda\left(\|\mathbf{w}_t\|^2 + \beta \|\mathbf{v}_{t+1}^{\mathrm{UAV}}\|^2\right)
+```
   In `UAVRadarBezierEnv`, this is implemented with a discovery/coverage bonus, smooth $\log(1 + \mathrm{SE})$ localization & velocity accuracy, Kalman covariance reduction, normalized cardinality/ghost penalties, and transmit + propulsion energy cost.
 
 ---
